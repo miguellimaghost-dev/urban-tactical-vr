@@ -1,0 +1,78 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Tactical VR</title>
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+<style>
+body { margin: 0; }
+#start {
+position: fixed; z-index: 10; inset: 0;
+display: flex; align-items: center; justify-content: center;
+background: #101820; color: white; font-family: Arial;
+}
+button {
+padding: 20px 30px; font-size: 20px;
+background: #b6d52b; border: 0; border-radius: 10px;
+}
+</style>
+</head>
+<body>
+<div id="start">
+<button onclick="startGame()">ENTRAR NO URBAN TACTICAL VR</button>
+</div>
+
+<a-scene background="color: #87949b"
+renderer="antialias: true">
+
+<a-sky color="#87949b"></a-sky>
+
+<a-plane rotation="-90 0 0"
+width="100" height="100"
+color="#45494b"></a-plane>
+
+<a-box position="0 2 -12"
+width="16" height="4" depth="1"
+color="#777777"></a-box>
+
+<a-box position="-7 2 -5"
+width="1" height="4" depth="12"
+color="#555555"></a-box>
+
+<a-box position="7 2 -5"
+width="1" height="4" depth="12"
+color="#555555"></a-box>
+
+<a-box position="0 2 5"
+width="16" height="4" depth="1"
+color="#666666"></a-box>
+
+<a-box position="-4 1 -7"
+width="2" height="2" depth="2"
+color="#343434"></a-box>
+
+<a-box position="4 1 -9"
+width="2" height="2" depth="2"
+color="#343434"></a-box>
+
+<a-entity id="player" position="0 0 0">
+<a-camera position="0 1.6 0"
+look-controls>
+</a-camera>
+</a-entity>
+
+<a-entity light="type: ambient; intensity: 1"></a-entity>
+<a-entity light="type: directional; intensity: 1"
+position="-3 8 5"></a-entity>
+
+</a-scene>
+
+<script>
+function startGame() {
+document.getElementById("start").style.display = "none";
+}
+</script>
+</body>
+</html>
