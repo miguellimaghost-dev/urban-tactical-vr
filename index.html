@@ -1,1394 +1,239 @@
-<!DOCTYPE html>
+```html
+<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Urban Tactical VR</title>
-
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Urban Tactical VR 0.4</title>
 <style>
-html, body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #879eaf;
-    font-family: Arial, sans-serif;
-}
-
-#hud {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    z-index: 5;
-    padding: 12px 16px;
-    background: rgba(12,18,24,.8);
-    color: white;
-    border-radius: 10px;
-    font-size: 13px;
-    line-height: 1.6;
-    pointer-events: none;
-}
-</style>
-</head>
-
-<body>
-
-<div id="hud">
-<strong>URBAN TACTICAL VR</strong><br>
-PROTOTYPE 2.0<br>
-Analógico esquerdo: andar<br>
-Analógico direito: virar
-</div>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
-}
-</script>
-
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,sans-serif}
+#hud{position:fixed;z-index:5;top:12px;left:12px;right:12px;pointer-events:none;text-shadow:0 2px 5px #000}
+#brand{font-weight:900;letter-spacing:1.2px;font-size:18px}#hint{font-size:12px;margin-top:5px;color:#e2edf0}
+#ammo{position:fixed;z-index:5;right:18px;bottom:18px;font-size:18px;font-weight:bold;text-shadow:0 2px 6px #000;pointer-events:none}
+#cross{position:fixed;z-index:4;left:50%;top:50%;width:7px;height:7px;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);opacity:.8;pointer-events:none}
+#menu{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,rgba(5,12,18,.94),rgba(10,28,38,.8))}
+.panel{width:min(570px,92vw);padding:25px;border:1px solid #58717c;border-radius:18px;background:rgba(13,25,32,.96);box-shadow:0 18px 70px #000}
+h1{margin:0 0 5px;font-size:27px}.sub{color:#b8cbd2;margin:0 0 18px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:1px solid #76919c;border-radius:10px;background:#203b48;color:#fff;padding:14px 9px;font-weight:bold;font-size:14px}
+#status{margin-top:14px;font-size:12px;color:#c3d1d6;line-height:1.5}
+</style></head><body>
+<div id="hud"><div id="brand">URBAN TACTICAL VR <span style="color:#83c7db">/ BUILD 0.4</span></div><div id="hint">Carregando…</div></div>
+<div id="cross"></div><div id="ammo">PISTOLA&nbsp; 12 / 12</div>
+<div id="menu"><div class="panel"><h1>URBAN TACTICAL VR</h1><p class="sub">Protótipo urbano para Meta Quest 2</p>
+<div class="buttons"><button data-mode="training">CAMPO DE TREINAMENTO</button><button data-mode="sandbox">SANDBOX</button><button data-mode="campaign">CAMPANHA — MISSÃO 01</button><button id="start">JOGAR / ENTRAR EM VR</button></div>
+<div id="status">Build de desenvolvimento. Entre em VR pelo botão do navegador. Controles: gatilho dispara; grip pega/guarda; botão A/X recarrega. O protótipo usa modelos simples e será refinado em etapas.</div></div></div>
 <script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+import {RoundedBoxGeometry} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-import * as THREE from 'three';
+const $=s=>document.querySelector(s), scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9eafb6);scene.fog=new THREE.Fog(0x9eafb6,45,150);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.04,220);
+const rig=new THREE.Group();scene.add(rig);rig.add(camera);camera.position.set(0,1.65,7);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+document.body.appendChild(renderer.domElement);document.body.appendChild(VRButton.createButton(renderer));
+scene.add(new THREE.HemisphereLight(0xe3f0ff,0x586052,2.15));
+const sun=new THREE.DirectionalLight(0xffe6c5,2.0);sun.position.set(-25,42,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 
-import { VRButton } from
-'three/addons/webxr/VRButton.js';
+const M=(c,r=.8,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
+const asphalt=M(0x343a3d), pavement=M(0x777a76), curb=M(0xaaa99e), glass=M(0x344f59,.24,.28), dark=M(0x171d20,.5,.35), foliage=M(0x405c43), bark=M(0x574638);
+function addBox(w,h,d,material,x,y,z,rounded=false){
+ const geo=rounded?new RoundedBoxGeometry(w,h,d,2,Math.min(.14,w*.15,h*.15,d*.15)):new THREE.BoxGeometry(w,h,d);
+ const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+function addCylinder(rt,rb,h,material,x,y,z,seg=10){const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),material);o.position.set(x,y,z);o.castShadow=true;scene.add(o);return o;}
 
-import { RoundedBoxGeometry } from
-'three/addons/geometries/RoundedBoxGeometry.js';
+// A single base surface; road/sidewalk are separate strips at slightly different heights.
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),M(0x65735d));ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(18,150),asphalt);road.rotation.x=-Math.PI/2;road.position.set(0,-.145,-35);road.receiveShadow=true;scene.add(road);
+for(const side of [-1,1]){
+ const walk=new THREE.Mesh(new THREE.PlaneGeometry(4,150),pavement);walk.rotation.x=-Math.PI/2;walk.position.set(side*11,-.125,-35);walk.receiveShadow=true;scene.add(walk);
+ for(let z=-108;z<40;z+=8)addBox(.22,.18,7.8,curb,side*9.05,-.015,z);
+}
+for(let z=-105;z<35;z+=10)addBox(.12,.012,3.6,M(0xd1c9a2),0,-.13,z);
 
+// Urban blocks with rounded facade edges and recessed-looking window rows.
+const facades=[M(0x777b79),M(0x93897d),M(0x5b686b),M(0x82796f),M(0x6d7473)];
+for(const side of [-1,1])for(let i=0;i<9;i++){
+ const z=-100+i*16,w=8+(i%3)*2,h=9+(i%4)*3,x=side*(17+w/2);
+ addBox(w,h,13,facades[i%facades.length],x,h/2-.1,z,true);
+ const fx=x-side*(w/2+.025);
+ for(let fy=1.8;fy<h-1;fy+=2.65)for(let col=0;col<w-1;col+=2.35){
+  const win=new THREE.Mesh(new RoundedBoxGeometry(.055,1.35,1.05,2,.04),glass);
+  win.position.set(fx,fy,z-w/2+.85+col);scene.add(win);
+ }
+ addBox(w+.2,.28,13.15,M(0x414849),x,h+.02,z,true);
+ if(i%3===0)addBox(2.6,1.05,.1,M(0x263c43),x-side*(w/2+.08),2,z,true);
+}
+function car(x,z,color){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const body=new THREE.Mesh(new RoundedBoxGeometry(1.95,.68,4,4,.22),M(color,.42,.15));body.position.y=.72;body.castShadow=true;g.add(body);
+ const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.58,.72,1.95,4,.18),glass);cabin.position.set(0,1.37,-.18);cabin.castShadow=true;g.add(cabin);
+ for(const wx of [-.99,.99])for(const wz of [-1.32,1.32]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.19,12),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.42,wz);g.add(wheel);
+ }
+}
+for(const s of [-1,1])for(let i=0;i<5;i++)car(s*7.2,-10-i*22,[0x68777c,0x263b4b,0x873b32,0xb9b7aa,0x303437][i]);
+for(const s of [-1,1])for(let i=0;i<8;i++){
+ const x=s*13.2,z=3-i*17;addCylinder(.17,.25,2.5,bark,x,1.15,z,8);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,1),foliage);crown.position.set(x,3.15,z);crown.scale.set(1,1.12,1);crown.castShadow=true;scene.add(crown);
+ addCylinder(.065,.085,5,dark,s*9.9,2.5,z-6,8);addBox(.8,.08,.08,dark,s*9.55,4.9,z-6,true);
+ addBox(.35,.12,.28,M(0xffe4a5,.3),s*9.2,4.82,z-6,true);
+}
 
-// ======================================
-// CENA PRINCIPAL
-// ======================================
+// Paper/steel practice targets with visible circular hit zones.
+const targetMeshes=[];
+for(let i=0;i<6;i++){
+ const z=-17-i*9,x=(i%2?2.6:-2.6);
+ addCylinder(.045,.045,.8,dark,x,.4,z,8);
+ const plate=addBox(.58,1.05,.12,M(0xbcb6a4),x,1.18,z,true);
+ const ring=new THREE.Mesh(new THREE.CircleGeometry(.18,20),M(0x8f352b));ring.position.set(x,1.35,z-.067);scene.add(ring);
+ targetMeshes.push(plate,ring);
+}
 
-const scene = new THREE.Scene();
-
-scene.background = new THREE.Color(0x9bb8ca);
-
-scene.fog = new THREE.Fog(
-    0x9bb8ca,
-    65,
-    230
-);
-
-
-// ======================================
-// JOGADOR E CÂMERA
-// ======================================
-
-const rig = new THREE.Group();
-
-scene.add(rig);
-
-const camera = new THREE.PerspectiveCamera(
-    75,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    300
-);
-
-camera.position.set(0, 1.65, 0);
-
-rig.add(camera);
-
-rig.position.set(0, 0, 12);
-
-
-// ======================================
-// RENDERIZAÇÃO
-// ======================================
-
-const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance'
+// Small, proportionate game weapons. Pistols are about 19 cm long in scene scale.
+function weaponModel(kind){
+ const g=new THREE.Group(),steel=M(0x252b30,.38,.78),poly=M(0x30383a,.72,.08),rubber=M(0x151a1d,.9);
+ const part=(w,h,d,m,x,y,z,round=true)=>{const o=new THREE.Mesh(round?new RoundedBoxGeometry(w,h,d,2,.025):new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+ if(kind==='Pistola'||kind==='Revólver'){
+  part(.034,.047,.19,steel,0,.015,-.045);
+  part(.032,.075,.065,rubber,0,-.043,.025);
+  part(.025,.018,.075,poly,0,-.012,-.145);
+  if(kind==='Revólver')part(.065,.06,.055,steel,0,.012,-.005);
+  // tiny front/rear sights
+  part(.012,.009,.018,dark,0,.043,-.11);
+ }else{
+  const scale=kind==='Uzi'?.78:1.0;
+  part(.055,.06,.42,steel,0,.01,-.13);
+  part(.04,.04,.24,poly,0,.025,-.45);
+  part(.045,.12,.055,rubber,0,-.065,.005);
+  part(.035,.14,.055,poly,0,-.075,-.18);
+  if(kind==='Escopeta')part(.035,.035,.22,poly,0,-.04,.2);
+  if(kind==='Sniper')part(.035,.035,.15,dark,0,.075,-.12);
+  g.scale.setScalar(scale);
+ }
+ g.userData.kind=kind;return g;
+}
+const kinds=['Pistola','Revólver','Uzi','Rifle','Escopeta','Sniper'];
+const weaponRack=[];
+const holster=new THREE.Group();holster.position.set(.22,-.34,-.34);camera.add(holster);
+const backSlot=new THREE.Group();backSlot.position.set(-.2,-.12,.28);camera.add(backSlot);
+kinds.forEach((k,i)=>{
+ const w=weaponModel(k);w.userData.long=['Rifle','Escopeta','Sniper'].includes(k);
+ (w.userData.long?backSlot:holster).add(w);
+ w.position.set((i%2)*.08,-Math.floor(i/2)*.1,0);
+ w.visible=i===0||i===3;weaponRack.push(w);
 });
 
-renderer.setSize(
-    window.innerWidth,
-    window.innerHeight
-);
-
-renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio || 1, 1.3)
-);
-
-renderer.xr.enabled = true;
-
-renderer.xr.setReferenceSpaceType('local-floor');
-
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-
-renderer.toneMappingExposure = 1.15;
-
-renderer.shadowMap.enabled = true;
-
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-document.body.appendChild(renderer.domElement);
-
-document.body.appendChild(
-    VRButton.createButton(renderer)
-);
-
-
-// ======================================
-// ILUMINAÇÃO
-// ======================================
-
-const ambient = new THREE.HemisphereLight(
-    0xe4efff,
-    0x424a42,
-    2
-);
-
-scene.add(ambient);
-
-const sun = new THREE.DirectionalLight(
-    0xffe5c3,
-    2.5
-);
-
-sun.position.set(-35, 65, 25);
-
-sun.castShadow = true;
-
-sun.shadow.mapSize.set(1024, 1024);
-
-sun.shadow.camera.left = -65;
-sun.shadow.camera.right = 65;
-sun.shadow.camera.top = 65;
-sun.shadow.camera.bottom = -65;
-
-scene.add(sun);
-
-
-// ======================================
-// MATERIAIS
-// ======================================
-
-const roadMat = new THREE.MeshStandardMaterial({
-    color: 0x30353b,
-    roughness: 0.95
-});
-
-const sidewalkMat = new THREE.MeshStandardMaterial({
-    color: 0xa5a29c,
-    roughness: 0.9
-});
-
-const grassMat = new THREE.MeshStandardMaterial({
-    color: 0x526c48,
-    roughness: 1
-});
-
-const whiteMat = new THREE.MeshStandardMaterial({
-    color: 0xe8e6de
-});
-
-const yellowMat = new THREE.MeshStandardMaterial({
-    color: 0xf1c64b
-});
-
-const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x294759,
-    metalness: 0.3,
-    roughness: 0.2
-});
-
-
-// ======================================
-// FUNÇÃO PARA OBJETOS ARREDONDADOS
-// ======================================
-
-function roundedBox(
-    w, h, d,
-    x, y, z,
-    material,
-    radius = 0.08,
-    parent = scene
-) {
-
-    const geometry = new RoundedBoxGeometry(
-        w, h, d,
-        3,
-        radius
-    );
-
-    const mesh = new THREE.Mesh(
-        geometry,
-        material
-    );
-
-    mesh.position.set(x, y, z);
-
-    mesh.castShadow = true;
-
-    mesh.receiveShadow = true;
-
-    parent.add(mesh);
-
-    return mesh;
+// A more natural hand silhouette with segmented fingers and a wrist/palm orientation correction.
+function createHand(){
+ const root=new THREE.Group(),skin=M(0xb88d74,.78),nail=M(0xd2b09a);
+ const palm=new THREE.Mesh(new RoundedBoxGeometry(.078,.105,.027,3,.018),skin);palm.position.set(0,0,.01);root.add(palm);
+ const fingerJoints=[];
+ for(let i=0;i<4;i++){
+  const f=new THREE.Group();f.position.set((i-1.5)*.019,.047,.005);root.add(f);
+  const l1=[.042,.05,.048,.04][i],l2=[.032,.038,.036,.03][i];
+  const seg1=new THREE.Mesh(new THREE.CapsuleGeometry(.007,l1,3,6),skin);seg1.position.y=l1/2;f.add(seg1);
+  const joint=new THREE.Group();joint.position.y=l1;f.add(joint);
+  const seg2=new THREE.Mesh(new THREE.CapsuleGeometry(.0065,l2,3,6),skin);seg2.position.y=l2/2;joint.add(seg2);
+  fingerJoints.push({f,joint});
+ }
+ const thumb=new THREE.Group();thumb.position.set(-.046,-.005,.012);thumb.rotation.z=-.55;root.add(thumb);
+ const t1=new THREE.Mesh(new THREE.CapsuleGeometry(.008,.035,3,6),skin);t1.position.set(-.012,-.019,0);thumb.add(t1);
+ const t2=new THREE.Mesh(new THREE.CapsuleGeometry(.007,.027,3,6),skin);t2.position.set(-.03,-.043,0);thumb.add(t2);
+ root.userData={fingerJoints,thumb};return root;
+}
+const grips=[],rays=[],hands=[],sources=[null,null],held=[null,null],lastTrigger=[false,false],lastGrip=[false,false];
+for(let i=0;i<2;i++){
+ const grip=renderer.xr.getControllerGrip(i);scene.add(grip);grips.push(grip);
+ const hand=createHand();
+ // Rotate the model so the palm is angled into a natural grip, rather than a flat forward-facing paddle.
+ hand.rotation.set(-.12,Math.PI,.95);grip.add(hand);hands.push(hand);
+ const ray=renderer.xr.getController(i);scene.add(ray);rays.push(ray);
+ ray.addEventListener('connected',e=>sources[i]=e.data);ray.addEventListener('disconnected',()=>sources[i]=null);
+}
+function handPose(hand,pose,holding){
+ const {fingerJoints,thumb}=hand.userData;
+ fingerJoints.forEach(({f,joint},i)=>{
+  if(holding){f.rotation.x=-.72;joint.rotation.x=-.82;}
+  else if(pose==='ok'){f.rotation.x=i===0?-.92:-.65;joint.rotation.x=i===0?-.95:-.8;}
+  else if(pose==='point'){f.rotation.x=i===1?0:-.9;joint.rotation.x=i===1?0:-1;}
+  else{f.rotation.x=-.08;joint.rotation.x=-.12;}
+ });
+ thumb.rotation.z=pose==='ok'&&!holding?-.12:-.55;
+ thumb.rotation.x=pose==='ok'&&!holding?-.9:-.12;
 }
 
-
-// ======================================
-// TEXTURAS DAS FACHADAS
-// ======================================
-
-function createFacadeTexture(
-    baseColor,
-    columns,
-    rows
-) {
-
-    const canvas = document.createElement('canvas');
-
-    canvas.width = 512;
-    canvas.height = 512;
-
-    const ctx = canvas.getContext('2d');
-
-    const color = '#' +
-        baseColor.toString(16).padStart(6, '0');
-
-    ctx.fillStyle = color;
-
-    ctx.fillRect(0, 0, 512, 512);
-
-    const cellW = 512 / columns;
-    const cellH = 512 / rows;
-
-    for (let row = 0; row < rows; row++) {
-
-        for (let col = 0; col < columns; col++) {
-
-            const x = col * cellW + cellW * 0.18;
-            const y = row * cellH + cellH * 0.16;
-
-            const w = cellW * 0.63;
-            const h = cellH * 0.66;
-
-            ctx.fillStyle =
-                Math.random() > 0.3
-                ? '#294657'
-                : '#b9a27b';
-
-            ctx.fillRect(x, y, w, h);
-
-            ctx.strokeStyle = '#c0c2bd';
-            ctx.lineWidth = 3;
-
-            ctx.strokeRect(x, y, w, h);
-
-            ctx.fillStyle = 'rgba(255,255,255,0.16)';
-
-            ctx.fillRect(
-                x + 4,
-                y + 4,
-                w * 0.16,
-                h - 8
-            );
-
-        }
-
-    }
-
-    const texture = new THREE.CanvasTexture(canvas);
-
-    texture.colorSpace = THREE.SRGBColorSpace;
-
-    texture.anisotropy = 4;
-
-    return texture;
+let currentMode='training',ammo=12,magSize=12,reserve=48,fireCooldown=0,reloadTimer=0,hitFlash=0;
+const clock=new THREE.Clock(),tmpVec=new THREE.Vector3(),tmpQuat=new THREE.Quaternion(),raycaster=new THREE.Raycaster();
+function setMode(m){
+ currentMode=m;
+ const names={training:'CAMPO DE TREINAMENTO • Acerte os alvos | Gatilho dispara | Grip pega/guarda',sandbox:'SANDBOX • Explore a rua e teste as armas',campaign:'CAMPANHA — MISSÃO 01 • Avance pela rua e alcance os alvos'};
+ $('#hint').textContent=names[m];
 }
-
-
-// ======================================
-// FACHADAS DOS PRÉDIOS
-// ======================================
-
-function facade(
-    width,
-    height,
-    x, y, z,
-    rotation,
-    color,
-    columns,
-    rows
-) {
-
-    const texture = createFacadeTexture(
-        color,
-        columns,
-        rows
-    );
-
-    const material = new THREE.MeshStandardMaterial({
-        map: texture,
-        roughness: 0.85,
-        side: THREE.DoubleSide
-    });
-
-    const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height),
-        material
-    );
-
-    mesh.position.set(x, y, z);
-
-    mesh.rotation.y = rotation;
-
-    mesh.receiveShadow = true;
-
-    scene.add(mesh);
-
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{setMode(b.dataset.mode);$('#status').textContent='Modo selecionado. Toque em JOGAR / ENTRAR EM VR.';}));
+$('#start').addEventListener('click',()=>$('#menu').style.display='none');
+renderer.xr.addEventListener('sessionstart',()=>$('#menu').style.display='none');
+renderer.xr.addEventListener('sessionend',()=>$('#menu').style.display='flex');
+function pressed(src,n){return !!src?.gamepad?.buttons?.[n]?.pressed;}
+function axes(src){const a=src?.gamepad?.axes||[];return a.length>=4?[a[2]||0,a[3]||0]:[a[0]||0,a[1]||0];}
+function attachWeapon(i,w){
+ held[i]=w;w.visible=true;grips[i].add(w);w.position.set(0,-.025,-.16);w.rotation.set(0,0,0);
 }
-
-
-// ======================================
-// CRIAÇÃO DOS PRÉDIOS
-// ======================================
-
-const buildingColors = [
-    0x858b8e,
-    0xaaa295,
-    0x727b83,
-    0x958d82,
-    0x626a70,
-    0xb4aaa0
-];
-
-function createBuilding(x, z, w, h, d, index) {
-
-    const color = buildingColors[
-        index % buildingColors.length
-    ];
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-        color: color,
-        roughness: 0.85
-    });
-
-    roundedBox(
-        w, h, d,
-        x, h / 2, z,
-        bodyMat,
-        0.18
-    );
-
-    const columns = Math.max(3, Math.floor(w / 1.8));
-
-    const rows = Math.max(4, Math.floor(h / 2.8));
-
-    // Fachada da frente
-
-    facade(
-        w - 0.7,
-        h - 0.8,
-        x, h / 2, z - d / 2 - 0.025,
-        0,
-        color,
-        columns,
-        rows
-    );
-
-    // Fachada de trás
-
-    facade(
-        w - 0.7,
-        h - 0.8,
-        x, h / 2, z + d / 2 + 0.025,
-        Math.PI,
-        color,
-        columns,
-        rows
-    );
-
-    // Laterais
-
-    facade(
-        d - 0.7,
-        h - 0.8,
-        x + w / 2 + 0.025, h / 2, z,
-        Math.PI / 2,
-        color,
-        Math.max(3, Math.floor(d / 2)),
-        rows
-    );
-
-    facade(
-        d - 0.7,
-        h - 0.8,
-        x - w / 2 - 0.025, h / 2, z,
-        -Math.PI / 2,
-        color,
-        Math.max(3, Math.floor(d / 2)),
-        rows
-    );
-
-    // Acabamento no topo
-
-    roundedBox(
-        w + 0.35,
-        0.25,
-        d + 0.35,
-        x, h + 0.1, z,
-        bodyMat,
-        0.06
-    );
-
-    // Vitrine comercial
-
-    roundedBox(
-        w * 0.65,
-        1.8,
-        0.09,
-        x,
-        1.3,
-        z - d / 2 - 0.09,
-        glassMat,
-        0.04
-    );
-
-    const doorMat = new THREE.MeshStandardMaterial({
-        color: 0x343b40,
-        roughness: 0.5
-    });
-
-    roundedBox(
-        0.8,
-        1.9,
-        0.12,
-        x + w * 0.3,
-        1.15,
-        z - d / 2 - 0.12,
-        doorMat,
-        0.04
-    );
-
+function holsterWeapon(i){
+ const w=held[i];if(!w)return;held[i]=null;(w.userData.long?backSlot:holster).add(w);w.position.set(0,0,0);w.rotation.set(0,0,0);
 }
-
-
-// Distribuição dos prédios
-
-const buildingPositions = [
-    -12, -40, -68, -96,
-    -124, -152, -180, -208
-];
-
-buildingPositions.forEach((z, i) => {
-
-    createBuilding(
-        -25,
-        z,
-        12 + (i % 3),
-        20 + (i % 4) * 5,
-        14,
-        i
-    );
-
-    createBuilding(
-        25,
-        z,
-        12 + ((i + 1) % 3),
-        22 + (i % 5) * 4,
-        14,
-        i + 2
-    );
-
-});
-
-
-// ======================================
-// CHÃO, RUA E CALÇADAS
-// ======================================
-
-function groundPlane(
-    width,
-    depth,
-    x,
-    z,
-    material
-) {
-
-    const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, depth),
-        material
-    );
-
-    mesh.rotation.x = -Math.PI / 2;
-
-    mesh.position.set(x, -0.04, z);
-
-    mesh.receiveShadow = true;
-
-    scene.add(mesh);
-
+function grabOrStore(i){
+ if(held[i]){holsterWeapon(i);return;}
+ const w=weaponRack.find(x=>x.visible&&!held.includes(x));
+ if(w){w.visible=false;attachWeapon(i,w);}
 }
-
-groundPlane(
-    150,
-    320,
-    0,
-    -100,
-    grassMat
-);
-
-// Asfalto
-
-groundPlane(
-    18,
-    300,
-    0,
-    -100,
-    roadMat
-);
-
-// Calçadas
-
-groundPlane(
-    6,
-    300,
-    -12,
-    -100,
-    sidewalkMat
-);
-
-groundPlane(
-    6,
-    300,
-    12,
-    -100,
-    sidewalkMat
-);
-
-
-// Guias da rua
-
-roundedBox(
-    0.25, 0.25, 300,
-    -9, 0.08, -100,
-    whiteMat,
-    0.04
-);
-
-roundedBox(
-    0.25, 0.25, 300,
-    9, 0.08, -100,
-    whiteMat,
-    0.04
-);
-
-
-// Faixas centrais
-
-for(let z = -230; z < 30; z += 12) {
-
-    roundedBox(
-        0.14,
-        0.025,
-        4.5,
-        0,
-        0.02,
-        z,
-        yellowMat,
-        0.01
-    );
-
+function updateAmmo(){const w=held.find(Boolean);$('#ammo').textContent=w?`${w.userData.kind.toUpperCase()}  ${ammo} / ${reserve}`:'SEM ARMA  •  escolha no coldre';}
+function reload(){
+ if(reloadTimer>0||ammo===magSize||reserve<=0)return;
+ reloadTimer=1.35;$('#hint').textContent='RECARREGANDO…';
 }
-
-
-// Linhas de estacionamento
-
-for(const x of [-7.6, 7.6]) {
-
-    roundedBox(
-        0.12,
-        0.025,
-        260,
-        x,
-        0.02,
-        -100,
-        whiteMat,
-        0.01
-    );
-
+function fire(i){
+ if(!held[i]||fireCooldown>0||reloadTimer>0)return;
+ if(ammo<=0){$('#hint').textContent='SEM MUNIÇÃO • pressione A/X para recarregar';return;}
+ ammo--;fireCooldown=.19;updateAmmo();
+ const origin=new THREE.Vector3(),direction=new THREE.Vector3(0,0,-1);
+ grips[i].getWorldPosition(origin);grips[i].getWorldQuaternion(tmpQuat);direction.applyQuaternion(tmpQuat).normalize();
+ raycaster.set(origin,direction);raycaster.far=90;
+ const hits=raycaster.intersectObjects(targetMeshes,false);
+ if(hits.length){const obj=hits[0].object;obj.material=M(0x8b4032);obj.scale.set(1.08,1.08,1.08);}
+ // brief muzzle flash, visible at the weapon's muzzle
+ const flash=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),M(0xffc35b,.25));
+ flash.position.copy(origin).addScaledVector(direction,.25);scene.add(flash);setTimeout(()=>{scene.remove(flash);flash.geometry.dispose();},65);
 }
-
-
-// Faixa de pedestres
-
-for(let z = -7; z < -2; z += 1.1) {
-
-    roundedBox(
-        14,
-        0.035,
-        0.58,
-        0,
-        0.035,
-        z,
-        whiteMat,
-        0.01
-    );
-
+function update(dt){
+ fireCooldown=Math.max(0,fireCooldown-dt);
+ if(reloadTimer>0){reloadTimer-=dt;if(reloadTimer<=0){const need=magSize-ammo,take=Math.min(need,reserve);ammo+=take;reserve-=take;updateAmmo();setMode(currentMode);}}
+ const session=renderer.xr.getSession();
+ if(!session)return;
+ for(let i=0;i<2;i++){
+  const src=sources[i]||[...session.inputSources][i];if(!src)continue;
+  const trigger=pressed(src,0),grip=pressed(src,1);
+  if(grip&&!lastGrip[i])grabOrStore(i);
+  if(trigger&&!lastTrigger[i])fire(i);
+  if(src.handedness==='right'&&(pressed(src,4)||pressed(src,5))&&!update.reloadPressed){reload();update.reloadPressed=true;}
+  if(!pressed(src,4)&&!pressed(src,5))update.reloadPressed=false;
+  lastGrip[i]=grip;lastTrigger[i]=trigger;
+  handPose(hands[i],trigger?'ok':grip?'point':'relaxed',!!held[i]);
+ }
+ // Left thumbstick smooth locomotion, oriented to headset heading.
+ const left=[...session.inputSources].find(s=>s.handedness==='left');
+ if(left){const [x,y]=axes(left);const yaw=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ').y;const speed=dt*2.8;
+  rig.position.x+=(-x*Math.cos(yaw)+y*Math.sin(yaw))*speed;
+  rig.position.z+=(-y*Math.cos(yaw)-x*Math.sin(yaw))*speed;
+ }
+ updateAmmo();
 }
-
-
-// ======================================
-// ÁRVORES
-// ======================================
-
-const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0x65432e
-});
-
-const leafMats = [
-    new THREE.MeshStandardMaterial({
-        color: 0x315b35,
-        roughness: 1
-    }),
-    new THREE.MeshStandardMaterial({
-        color: 0x426d3e,
-        roughness: 1
-    }),
-    new THREE.MeshStandardMaterial({
-        color: 0x527d43,
-        roughness: 1
-    })
-];
-
-const leafGeometry = new THREE.SphereGeometry(
-    1,
-    16,
-    12
-);
-
-function createTree(x, z, index) {
-
-    const tree = new THREE.Group();
-
-    tree.position.set(x, 0, z);
-
-    scene.add(tree);
-
-    const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            0.14,
-            0.22,
-            2.5,
-            10
-        ),
-        trunkMat
-    );
-
-    trunk.position.y = 1.25;
-
-    tree.add(trunk);
-
-    function leaf(x, y, z, scale, material) {
-
-        const mesh = new THREE.Mesh(
-            leafGeometry,
-            material
-        );
-
-        mesh.position.set(x, y, z);
-
-        mesh.scale.set(
-            scale,
-            scale * 1.05,
-            scale
-        );
-
-        mesh.castShadow = true;
-
-        tree.add(mesh);
-
-    }
-
-    const material = leafMats[index % leafMats.length];
-
-    leaf(0, 3.2, 0, 1.4, material);
-
-    leaf(-0.8, 2.9, 0.1, 0.95, material);
-
-    leaf(0.8, 2.9, -0.1, 1.0, material);
-
-    leaf(0, 3.9, 0, 0.9, material);
-
-}
-
-
-// Árvores nas calçadas
-
-for(let i = 0; i < 8; i++) {
-
-    const z = -12 - i * 27;
-
-    createTree(-12.5, z, i);
-
-    createTree(12.5, z - 12, i + 1);
-
-}
-
-
-// ======================================
-// CARROS
-// ======================================
-
-function createCar(x, z, color) {
-
-    const car = new THREE.Group();
-
-    car.position.set(x, 0, z);
-
-    scene.add(car);
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-        color: color,
-        metalness: 0.3,
-        roughness: 0.35
-    });
-
-    const body = new THREE.Mesh(
-        new RoundedBoxGeometry(
-            2.05,
-            0.65,
-            4.2,
-            4,
-            0.17
-        ),
-        bodyMat
-    );
-
-    body.position.y = 0.68;
-
-    body.castShadow = true;
-
-    car.add(body);
-
-
-    // Vidros e cabine
-
-    const cabin = new THREE.Mesh(
-        new RoundedBoxGeometry(
-            1.65,
-            0.68,
-            2.25,
-            4,
-            0.2
-        ),
-        glassMat
-    );
-
-    cabin.position.set(0, 1.23, -0.05);
-
-    cabin.castShadow = true;
-
-    car.add(cabin);
-
-
-    // Rodas
-
-    const wheelMat = new THREE.MeshStandardMaterial({
-        color: 0x16191b,
-        roughness: 0.95
-    });
-
-    for(const dx of [-1, 1]) {
-
-        for(const dz of [-1.35, 1.35]) {
-
-            const wheel = new THREE.Mesh(
-                new THREE.CylinderGeometry(
-                    0.35,
-                    0.35,
-                    0.2,
-                    16
-                ),
-                wheelMat
-            );
-
-            wheel.rotation.z = Math.PI / 2;
-
-            wheel.position.set(
-                dx * 0.95,
-                0.39,
-                dz
-            );
-
-            car.add(wheel);
-
-        }
-
-    }
-
-
-    // Faróis
-
-    const headMat = new THREE.MeshStandardMaterial({
-        color: 0xfff0b8,
-        emissive: 0xffd17a,
-        emissiveIntensity: 0.6
-    });
-
-    for(const xLight of [-0.65, 0.65]) {
-
-        const headlight = new THREE.Mesh(
-            new RoundedBoxGeometry(
-                0.42, 0.16, 0.06,
-                2, 0.035
-            ),
-            headMat
-        );
-
-        headlight.position.set(
-            xLight,
-            0.73,
-            -2.12
-        );
-
-        car.add(headlight);
-
-    }
-
-
-    // Lanternas traseiras
-
-    const tailMat = new THREE.MeshStandardMaterial({
-        color: 0xb51e20,
-        emissive: 0x661111
-    });
-
-    for(const xLight of [-0.65, 0.65]) {
-
-        const tail = new THREE.Mesh(
-            new RoundedBoxGeometry(
-                0.38, 0.16, 0.06,
-                2, 0.03
-            ),
-            tailMat
-        );
-
-        tail.position.set(
-            xLight,
-            0.73,
-            2.12
-        );
-
-        car.add(tail);
-
-    }
-
-}
-
-
-// Carros estacionados
-
-const carColors = [
-    0x202a32,
-    0xb5b7b7,
-    0x8b2525,
-    0x244b74,
-    0xcccccc,
-    0x374d38
-];
-
-for(let i = 0; i < 6; i++) {
-
-    createCar(
-        -6.1,
-        -18 - i * 38,
-        carColors[i]
-    );
-
-    createCar(
-        6.1,
-        -38 - i * 38,
-        carColors[(i + 2) % carColors.length]
-    );
-
-}
-
-
-// ======================================
-// POSTES DE ILUMINAÇÃO
-// ======================================
-
-const poleMat = new THREE.MeshStandardMaterial({
-    color: 0x30383c,
-    metalness: 0.65,
-    roughness: 0.45
-});
-
-const lampMat = new THREE.MeshStandardMaterial({
-    color: 0xffe5ad,
-    emissive: 0xffc56c,
-    emissiveIntensity: 1.1
-});
-
-function createLamp(x, z) {
-
-    const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-            0.07,
-            0.11,
-            6.5,
-            10
-        ),
-        poleMat
-    );
-
-    pole.position.set(x, 3.25, z);
-
-    scene.add(pole);
-
-    roundedBox(
-        1.4,
-        0.12,
-        0.16,
-        x + (x < 0 ? 0.55 : -0.55),
-        6.45,
-        z,
-        poleMat,
-        0.04
-    );
-
-    roundedBox(
-        0.45,
-        0.18,
-        0.35,
-        x + (x < 0 ? 1.1 : -1.1),
-        6.35,
-        z,
-        lampMat,
-        0.05
-    );
-
-}
-
-for(let z = -28; z > -225; z -= 48) {
-
-    createLamp(-15, z);
-
-    createLamp(15, z - 20);
-
-}
-
-
-// ======================================
-// MÃOS DO JOGADOR
-// ======================================
-
-const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xb98261,
-    roughness: 0.65
-});
-
-const jointMat = new THREE.MeshStandardMaterial({
-    color: 0xc28b6b,
-    roughness: 0.7
-});
-
-
-function addHandSegment(
-    group,
-    a,
-    b,
-    radius,
-    material
-) {
-
-    const start = new THREE.Vector3(...a);
-
-    const end = new THREE.Vector3(...b);
-
-    const direction = new THREE.Vector3()
-        .subVectors(end, start);
-
-    const length = direction.length();
-
-    const mesh = new THREE.Mesh(
-        new THREE.CapsuleGeometry(
-            radius,
-            Math.max(0.005, length - radius * 2),
-            5,
-            8
-        ),
-        material
-    );
-
-    mesh.position.copy(
-        start.clone().add(end).multiplyScalar(0.5)
-    );
-
-    mesh.quaternion.setFromUnitVectors(
-        new THREE.Vector3(0, 1, 0),
-        direction.normalize()
-    );
-
-    group.add(mesh);
-
-}
-
-
-function createHand(isLeft) {
-
-    const hand = new THREE.Group();
-
-    // Palma
-
-    roundedBox(
-        0.12,
-        0.045,
-        0.125,
-        0, 0, 0,
-        skinMat,
-        0.025,
-        hand
-    );
-
-    // Punho curto, sem braço
-
-    roundedBox(
-        0.07,
-        0.035,
-        0.07,
-        0, 0, 0.085,
-        skinMat,
-        0.025,
-        hand
-    );
-
-
-    // Quatro dedos curvados
-
-    const fingerPositions = [
-        -0.039,
-        -0.013,
-        0.013,
-        0.039
-    ];
-
-    for(const x of fingerPositions) {
-
-        const points = [
-            [x, 0, -0.045],
-            [x * 1.08, -0.015, -0.088],
-            [x * 1.08, -0.015, -0.119]
-        ];
-
-        addHandSegment(
-            hand,
-            points[0],
-            points[1],
-            0.012,
-            skinMat
-        );
-
-        addHandSegment(
-            hand,
-            points[1],
-            points[2],
-            0.011,
-            jointMat
-        );
-
-    }
-
-
-    // Polegar
-
-    const thumbSide = isLeft ? 1 : -1;
-
-    const thumbPoints = [
-        [thumbSide * 0.052, 0, -0.005],
-        [thumbSide * 0.085, -0.01, -0.04],
-        [thumbSide * 0.07, -0.018, -0.075]
-    ];
-
-    addHandSegment(
-        hand,
-        thumbPoints[0],
-        thumbPoints[1],
-        0.014,
-        skinMat
-    );
-
-    addHandSegment(
-        hand,
-        thumbPoints[1],
-        thumbPoints[2],
-        0.013,
-        jointMat
-    );
-
-
-    hand.position.set(
-        0,
-        -0.015,
-        -0.035
-    );
-
-    return hand;
-
-}
-
-
-// Os modelos de mão são presos aos espaços de
-// empunhadura dos controles, não à posição inicial
-// do jogador.
-
-for(let i = 0; i < 2; i++) {
-
-    const grip = renderer.xr.getControllerGrip(i);
-
-    const hand = createHand(i === 0);
-
-    grip.add(hand);
-
-    rig.add(grip);
-
-}
-
-
-// ======================================
-// MOVIMENTAÇÃO
-// ======================================
-
-const clock = new THREE.Clock();
-
-const forward = new THREE.Vector3();
-
-const right = new THREE.Vector3();
-
-const up = new THREE.Vector3(0, 1, 0);
-
-let turnCooldown = 0;
-
-
-// Teclado para testes fora do VR
-
-const keys = {};
-
-window.addEventListener('keydown', event => {
-    keys[event.code] = true;
-});
-
-window.addEventListener('keyup', event => {
-    keys[event.code] = false;
-});
-
-
-// Leitura dos analógicos dos controles
-
-function readStick(source) {
-
-    const axes = source.gamepad.axes;
-
-    let bestX = 0;
-    let bestY = 0;
-    let bestMagnitude = 0;
-
-    for(let i = 0; i + 1 < axes.length; i += 2) {
-
-        const x = axes[i] || 0;
-        const y = axes[i + 1] || 0;
-
-        const magnitude = Math.hypot(x, y);
-
-        if(magnitude > bestMagnitude) {
-
-            bestMagnitude = magnitude;
-
-            bestX = x;
-            bestY = y;
-
-        }
-
-    }
-
-    return [bestX, bestY];
-
-}
-
-
-function updateMovement(dt) {
-
-    let moveX = 0;
-    let moveY = 0;
-
-    let turnX = 0;
-
-    const session = renderer.xr.getSession();
-
-    if(session) {
-
-        for(const source of session.inputSources) {
-
-            if(!source.gamepad) continue;
-
-            const stick = readStick(source);
-
-            if(source.handedness === 'left') {
-
-                moveX = stick[0];
-                moveY = stick[1];
-
-            }
-
-            if(source.handedness === 'right') {
-
-                turnX = stick[0];
-
-            }
-
-        }
-
-    } else {
-
-        moveX =
-            (keys.KeyD ? 1 : 0) -
-            (keys.KeyA ? 1 : 0);
-
-        moveY =
-            (keys.KeyS ? 1 : 0) -
-            (keys.KeyW ? 1 : 0);
-
-    }
-
-
-    if(Math.abs(moveX) < 0.15) moveX = 0;
-
-    if(Math.abs(moveY) < 0.15) moveY = 0;
-
-    if(Math.abs(turnX) < 0.65) turnX = 0;
-
-
-    // Virar com o analógico direito
-
-    turnCooldown -= dt;
-
-    if(turnX !== 0 && turnCooldown <= 0) {
-
-        rig.rotation.y -=
-            Math.sign(turnX) * Math.PI / 6;
-
-        turnCooldown = 0.3;
-
-    }
-
-
-    // Direção da câmera
-
-    camera.getWorldDirection(forward);
-
-    forward.y = 0;
-
-    forward.normalize();
-
-    right.setFromMatrixColumn(
-        camera.matrixWorld,
-        0
-    );
-
-    right.y = 0;
-
-    right.normalize();
-
-
-    // Velocidade de caminhada
-
-    const speed = 4.2;
-
-    rig.position.addScaledVector(
-        forward,
-        -moveY * speed * dt
-    );
-
-    rig.position.addScaledVector(
-        right,
-        moveX * speed * dt
-    );
-
-}
-
-
-// ======================================
-// LOOP PRINCIPAL
-// ======================================
-
-function animate() {
-
-    const dt = Math.min(
-        clock.getDelta(),
-        0.05
-    );
-
-    updateMovement(dt);
-
-    renderer.render(scene, camera);
-
-}
-
+function animate(){const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
 renderer.setAnimationLoop(animate);
-
-
-// ======================================
-// AJUSTE DE TELA
-// ======================================
-
-window.addEventListener('resize', () => {
-
-    camera.aspect =
-        window.innerWidth / window.innerHeight;
-
-    camera.updateProjectionMatrix();
-
-    renderer.setSize(
-        window.innerWidth,
-        window.innerHeight
-    );
-
-});
-
-
-// ======================================
-// EVENTOS VR
-// ======================================
-
-renderer.xr.addEventListener(
-    'sessionstart',
-    () => {
-
-        document.getElementById('hud').innerHTML =
-            '<strong>URBAN TACTICAL VR</strong><br>' +
-            'VR ATIVO<br>' +
-            'Analógico esquerdo: andar<br>' +
-            'Analógico direito: virar';
-
-    }
-);
-
-renderer.xr.addEventListener(
-    'sessionend',
-    () => {
-
-        document.getElementById('hud').innerHTML =
-            '<strong>URBAN TACTICAL VR</strong><br>' +
-            'PROTOTYPE 2.0<br>' +
-            'Analógico esquerdo: andar<br>' +
-            'Analógico direito: virar';
-
-    }
-);
-
-</script>
-
-</body>
-</html>
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+setMode('training');updateAmmo();
+</script></body></html>
