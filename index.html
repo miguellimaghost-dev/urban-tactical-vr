@@ -6,381 +6,1387 @@
 <title>Urban Tactical VR</title>
 
 <style>
-body {
+html, body {
     margin: 0;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
-    background: #111;
+    background: #879eaf;
     font-family: Arial, sans-serif;
 }
-#info {
+
+#hud {
     position: fixed;
     top: 12px;
     left: 12px;
+    z-index: 5;
+    padding: 12px 16px;
+    background: rgba(12,18,24,.8);
     color: white;
-    background: #111b;
-    padding: 12px;
-    border-radius: 8px;
-    z-index: 2;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    pointer-events: none;
 }
 </style>
-
 </head>
+
 <body>
 
-<div id="info">
-<b>URBAN TACTICAL VR</b><br>
-Cidade em desenvolvimento<br>
-Use o botão VR para entrar.
+<div id="hud">
+<strong>URBAN TACTICAL VR</strong><br>
+PROTOTYPE 2.0<br>
+Analógico esquerdo: andar<br>
+Analógico direito: virar
 </div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 
 <script type="module">
 
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 
 import { VRButton } from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+'three/addons/webxr/VRButton.js';
 
-// CENA
+import { RoundedBoxGeometry } from
+'three/addons/geometries/RoundedBoxGeometry.js';
+
+
+// ======================================
+// CENA PRINCIPAL
+// ======================================
+
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8299ad);
-scene.fog = new THREE.Fog(0x8299ad, 50, 180);
 
-// CÂMERA
-const player = new THREE.Group();
-scene.add(player);
+scene.background = new THREE.Color(0x9bb8ca);
+
+scene.fog = new THREE.Fog(
+    0x9bb8ca,
+    65,
+    230
+);
+
+
+// ======================================
+// JOGADOR E CÂMERA
+// ======================================
+
+const rig = new THREE.Group();
+
+scene.add(rig);
 
 const camera = new THREE.PerspectiveCamera(
-75,
-window.innerWidth / window.innerHeight,
-0.1,
-300
+    75,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    300
 );
 
 camera.position.set(0, 1.65, 0);
-player.add(camera);
 
-// RENDERIZADOR
+rig.add(camera);
+
+rig.position.set(0, 0, 12);
+
+
+// ======================================
+// RENDERIZAÇÃO
+// ======================================
+
 const renderer = new THREE.WebGLRenderer({
-antialias: true
+    antialias: true,
+    powerPreference: 'high-performance'
 });
 
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.3)
+);
+
 renderer.xr.enabled = true;
+
+renderer.xr.setReferenceSpaceType('local-floor');
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+renderer.toneMappingExposure = 1.15;
+
 renderer.shadowMap.enabled = true;
+
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 document.body.appendChild(renderer.domElement);
 
 document.body.appendChild(
-VRButton.createButton(renderer)
+    VRButton.createButton(renderer)
 );
 
+
+// ======================================
 // ILUMINAÇÃO
-scene.add(new THREE.HemisphereLight(
-0xffffff, 0x444455, 2
-));
+// ======================================
+
+const ambient = new THREE.HemisphereLight(
+    0xe4efff,
+    0x424a42,
+    2
+);
+
+scene.add(ambient);
 
 const sun = new THREE.DirectionalLight(
-0xffffff, 2
+    0xffe5c3,
+    2.5
 );
 
-sun.position.set(30, 60, 20);
+sun.position.set(-35, 65, 25);
+
 sun.castShadow = true;
+
+sun.shadow.mapSize.set(1024, 1024);
+
+sun.shadow.camera.left = -65;
+sun.shadow.camera.right = 65;
+sun.shadow.camera.top = 65;
+sun.shadow.camera.bottom = -65;
+
 scene.add(sun);
 
+
+// ======================================
 // MATERIAIS
-const materials = {
-road: new THREE.MeshStandardMaterial({color: 0x292d32}),
-sidewalk: new THREE.MeshStandardMaterial({color: 0x777777}),
-grass: new THREE.MeshStandardMaterial({color: 0x354b36}),
-white: new THREE.MeshStandardMaterial({color: 0xffffff}),
-yellow: new THREE.MeshStandardMaterial({color: 0xffcc22}),
-glass: new THREE.MeshStandardMaterial({color: 0x253d50}),
-building: [
-0x777d85, 0x9b958b, 0x656c75,
-0xaaa49a, 0x555d68
-].map(c => new THREE.MeshStandardMaterial({color:c}))
-};
+// ======================================
 
-// CRIAR OBJETOS
-function box(w,h,d,x,y,z,material) {
+const roadMat = new THREE.MeshStandardMaterial({
+    color: 0x30353b,
+    roughness: 0.95
+});
 
-const mesh = new THREE.Mesh(
-new THREE.BoxGeometry(w,h,d),
-material
-);
+const sidewalkMat = new THREE.MeshStandardMaterial({
+    color: 0xa5a29c,
+    roughness: 0.9
+});
 
-mesh.position.set(x,y,z);
-mesh.castShadow = true;
-mesh.receiveShadow = true;
+const grassMat = new THREE.MeshStandardMaterial({
+    color: 0x526c48,
+    roughness: 1
+});
 
-scene.add(mesh);
-return mesh;
+const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e6de
+});
+
+const yellowMat = new THREE.MeshStandardMaterial({
+    color: 0xf1c64b
+});
+
+const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x294759,
+    metalness: 0.3,
+    roughness: 0.2
+});
+
+
+// ======================================
+// FUNÇÃO PARA OBJETOS ARREDONDADOS
+// ======================================
+
+function roundedBox(
+    w, h, d,
+    x, y, z,
+    material,
+    radius = 0.08,
+    parent = scene
+) {
+
+    const geometry = new RoundedBoxGeometry(
+        w, h, d,
+        3,
+        radius
+    );
+
+    const mesh = new THREE.Mesh(
+        geometry,
+        material
+    );
+
+    mesh.position.set(x, y, z);
+
+    mesh.castShadow = true;
+
+    mesh.receiveShadow = true;
+
+    parent.add(mesh);
+
+    return mesh;
 }
 
-// CHÃO
-box(180, 0.2, 220, 0, -0.15, 0,
-materials.grass);
 
-// RUA PRINCIPAL
-box(14, 0.08, 220, 0, 0, 0,
-materials.road);
+// ======================================
+// TEXTURAS DAS FACHADAS
+// ======================================
 
-// CALÇADAS
-box(5, 0.25, 220, -9.5, 0.1, 0,
-materials.sidewalk);
+function createFacadeTexture(
+    baseColor,
+    columns,
+    rows
+) {
 
-box(5, 0.25, 220, 9.5, 0.1, 0,
-materials.sidewalk);
+    const canvas = document.createElement('canvas');
 
-// FAIXAS DA RUA
-for(let z=-100; z<110; z+=10) {
-box(0.18, 0.03, 4, 0, 0.06, z,
-materials.yellow);
+    canvas.width = 512;
+    canvas.height = 512;
+
+    const ctx = canvas.getContext('2d');
+
+    const color = '#' +
+        baseColor.toString(16).padStart(6, '0');
+
+    ctx.fillStyle = color;
+
+    ctx.fillRect(0, 0, 512, 512);
+
+    const cellW = 512 / columns;
+    const cellH = 512 / rows;
+
+    for (let row = 0; row < rows; row++) {
+
+        for (let col = 0; col < columns; col++) {
+
+            const x = col * cellW + cellW * 0.18;
+            const y = row * cellH + cellH * 0.16;
+
+            const w = cellW * 0.63;
+            const h = cellH * 0.66;
+
+            ctx.fillStyle =
+                Math.random() > 0.3
+                ? '#294657'
+                : '#b9a27b';
+
+            ctx.fillRect(x, y, w, h);
+
+            ctx.strokeStyle = '#c0c2bd';
+            ctx.lineWidth = 3;
+
+            ctx.strokeRect(x, y, w, h);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.16)';
+
+            ctx.fillRect(
+                x + 4,
+                y + 4,
+                w * 0.16,
+                h - 8
+            );
+
+        }
+
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    texture.colorSpace = THREE.SRGBColorSpace;
+
+    texture.anisotropy = 4;
+
+    return texture;
 }
 
-// PRÉDIOS
-function createBuilding(x,z,w,h,d,index) {
 
-const material = materials.building[
-index % materials.building.length
+// ======================================
+// FACHADAS DOS PRÉDIOS
+// ======================================
+
+function facade(
+    width,
+    height,
+    x, y, z,
+    rotation,
+    color,
+    columns,
+    rows
+) {
+
+    const texture = createFacadeTexture(
+        color,
+        columns,
+        rows
+    );
+
+    const material = new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.85,
+        side: THREE.DoubleSide
+    });
+
+    const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        material
+    );
+
+    mesh.position.set(x, y, z);
+
+    mesh.rotation.y = rotation;
+
+    mesh.receiveShadow = true;
+
+    scene.add(mesh);
+
+}
+
+
+// ======================================
+// CRIAÇÃO DOS PRÉDIOS
+// ======================================
+
+const buildingColors = [
+    0x858b8e,
+    0xaaa295,
+    0x727b83,
+    0x958d82,
+    0x626a70,
+    0xb4aaa0
 ];
 
-box(w,h,d,x,h/2,z,material);
+function createBuilding(x, z, w, h, d, index) {
 
-// Janelas
-const windowMat = materials.glass;
+    const color = buildingColors[
+        index % buildingColors.length
+    ];
 
-const floors = Math.floor(h/3);
+    const bodyMat = new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: 0.85
+    });
 
-for(let floor=0; floor<floors; floor++) {
+    roundedBox(
+        w, h, d,
+        x, h / 2, z,
+        bodyMat,
+        0.18
+    );
 
-for(let side=0; side<Math.floor(w/2); side++) {
+    const columns = Math.max(3, Math.floor(w / 1.8));
 
-const wx = x - w/2 + 1.2 + side*2;
+    const rows = Math.max(4, Math.floor(h / 2.8));
 
-box(1,1.4,0.08,
-wx,1.5+floor*3,z-d/2-0.05,windowMat);
+    // Fachada da frente
 
-box(1,1.4,0.08,
-wx,1.5+floor*3,z+d/2+0.05,windowMat);
+    facade(
+        w - 0.7,
+        h - 0.8,
+        x, h / 2, z - d / 2 - 0.025,
+        0,
+        color,
+        columns,
+        rows
+    );
+
+    // Fachada de trás
+
+    facade(
+        w - 0.7,
+        h - 0.8,
+        x, h / 2, z + d / 2 + 0.025,
+        Math.PI,
+        color,
+        columns,
+        rows
+    );
+
+    // Laterais
+
+    facade(
+        d - 0.7,
+        h - 0.8,
+        x + w / 2 + 0.025, h / 2, z,
+        Math.PI / 2,
+        color,
+        Math.max(3, Math.floor(d / 2)),
+        rows
+    );
+
+    facade(
+        d - 0.7,
+        h - 0.8,
+        x - w / 2 - 0.025, h / 2, z,
+        -Math.PI / 2,
+        color,
+        Math.max(3, Math.floor(d / 2)),
+        rows
+    );
+
+    // Acabamento no topo
+
+    roundedBox(
+        w + 0.35,
+        0.25,
+        d + 0.35,
+        x, h + 0.1, z,
+        bodyMat,
+        0.06
+    );
+
+    // Vitrine comercial
+
+    roundedBox(
+        w * 0.65,
+        1.8,
+        0.09,
+        x,
+        1.3,
+        z - d / 2 - 0.09,
+        glassMat,
+        0.04
+    );
+
+    const doorMat = new THREE.MeshStandardMaterial({
+        color: 0x343b40,
+        roughness: 0.5
+    });
+
+    roundedBox(
+        0.8,
+        1.9,
+        0.12,
+        x + w * 0.3,
+        1.15,
+        z - d / 2 - 0.12,
+        doorMat,
+        0.04
+    );
 
 }
 
-}
+
+// Distribuição dos prédios
+
+const buildingPositions = [
+    -12, -40, -68, -96,
+    -124, -152, -180, -208
+];
+
+buildingPositions.forEach((z, i) => {
+
+    createBuilding(
+        -25,
+        z,
+        12 + (i % 3),
+        20 + (i % 4) * 5,
+        14,
+        i
+    );
+
+    createBuilding(
+        25,
+        z,
+        12 + ((i + 1) % 3),
+        22 + (i % 5) * 4,
+        14,
+        i + 2
+    );
+
+});
+
+
+// ======================================
+// CHÃO, RUA E CALÇADAS
+// ======================================
+
+function groundPlane(
+    width,
+    depth,
+    x,
+    z,
+    material
+) {
+
+    const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, depth),
+        material
+    );
+
+    mesh.rotation.x = -Math.PI / 2;
+
+    mesh.position.set(x, -0.04, z);
+
+    mesh.receiveShadow = true;
+
+    scene.add(mesh);
 
 }
 
-// DISTRIBUIR PRÉDIOS
-for(let i=0;i<11;i++) {
+groundPlane(
+    150,
+    320,
+    0,
+    -100,
+    grassMat
+);
 
-const z = -90+i*18;
+// Asfalto
 
-createBuilding(-19,z,12,12+Math.random()*25,12,i);
+groundPlane(
+    18,
+    300,
+    0,
+    -100,
+    roadMat
+);
 
-createBuilding(19,z,12,15+Math.random()*30,12,i+2);
+// Calçadas
+
+groundPlane(
+    6,
+    300,
+    -12,
+    -100,
+    sidewalkMat
+);
+
+groundPlane(
+    6,
+    300,
+    12,
+    -100,
+    sidewalkMat
+);
+
+
+// Guias da rua
+
+roundedBox(
+    0.25, 0.25, 300,
+    -9, 0.08, -100,
+    whiteMat,
+    0.04
+);
+
+roundedBox(
+    0.25, 0.25, 300,
+    9, 0.08, -100,
+    whiteMat,
+    0.04
+);
+
+
+// Faixas centrais
+
+for(let z = -230; z < 30; z += 12) {
+
+    roundedBox(
+        0.14,
+        0.025,
+        4.5,
+        0,
+        0.02,
+        z,
+        yellowMat,
+        0.01
+    );
 
 }
 
+
+// Linhas de estacionamento
+
+for(const x of [-7.6, 7.6]) {
+
+    roundedBox(
+        0.12,
+        0.025,
+        260,
+        x,
+        0.02,
+        -100,
+        whiteMat,
+        0.01
+    );
+
+}
+
+
+// Faixa de pedestres
+
+for(let z = -7; z < -2; z += 1.1) {
+
+    roundedBox(
+        14,
+        0.035,
+        0.58,
+        0,
+        0.035,
+        z,
+        whiteMat,
+        0.01
+    );
+
+}
+
+
+// ======================================
+// ÁRVORES
+// ======================================
+
+const trunkMat = new THREE.MeshStandardMaterial({
+    color: 0x65432e
+});
+
+const leafMats = [
+    new THREE.MeshStandardMaterial({
+        color: 0x315b35,
+        roughness: 1
+    }),
+    new THREE.MeshStandardMaterial({
+        color: 0x426d3e,
+        roughness: 1
+    }),
+    new THREE.MeshStandardMaterial({
+        color: 0x527d43,
+        roughness: 1
+    })
+];
+
+const leafGeometry = new THREE.SphereGeometry(
+    1,
+    16,
+    12
+);
+
+function createTree(x, z, index) {
+
+    const tree = new THREE.Group();
+
+    tree.position.set(x, 0, z);
+
+    scene.add(tree);
+
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+            0.14,
+            0.22,
+            2.5,
+            10
+        ),
+        trunkMat
+    );
+
+    trunk.position.y = 1.25;
+
+    tree.add(trunk);
+
+    function leaf(x, y, z, scale, material) {
+
+        const mesh = new THREE.Mesh(
+            leafGeometry,
+            material
+        );
+
+        mesh.position.set(x, y, z);
+
+        mesh.scale.set(
+            scale,
+            scale * 1.05,
+            scale
+        );
+
+        mesh.castShadow = true;
+
+        tree.add(mesh);
+
+    }
+
+    const material = leafMats[index % leafMats.length];
+
+    leaf(0, 3.2, 0, 1.4, material);
+
+    leaf(-0.8, 2.9, 0.1, 0.95, material);
+
+    leaf(0.8, 2.9, -0.1, 1.0, material);
+
+    leaf(0, 3.9, 0, 0.9, material);
+
+}
+
+
+// Árvores nas calçadas
+
+for(let i = 0; i < 8; i++) {
+
+    const z = -12 - i * 27;
+
+    createTree(-12.5, z, i);
+
+    createTree(12.5, z - 12, i + 1);
+
+}
+
+
+// ======================================
 // CARROS
-function createCar(x,z,color) {
+// ======================================
 
-const carMat = new THREE.MeshStandardMaterial({
-color:color,
-metalness:0.35,
-roughness:0.5
-});
+function createCar(x, z, color) {
 
-box(2.2,0.8,4.5,x,0.65,z,carMat);
+    const car = new THREE.Group();
 
-// Teto
-box(1.8,0.7,2.3,x,1.35,z,
-materials.glass);
+    car.position.set(x, 0, z);
 
-// Rodas
-const wheelMat = new THREE.MeshStandardMaterial({
-color:0x111111
-});
+    scene.add(car);
 
-for(const dx of [-1.15,1.15]) {
-for(const dz of [-1.4,1.4]) {
+    const bodyMat = new THREE.MeshStandardMaterial({
+        color: color,
+        metalness: 0.3,
+        roughness: 0.35
+    });
 
-const wheel = new THREE.Mesh(
-new THREE.CylinderGeometry(0.38,0.38,0.2,16),
-wheelMat
-);
+    const body = new THREE.Mesh(
+        new RoundedBoxGeometry(
+            2.05,
+            0.65,
+            4.2,
+            4,
+            0.17
+        ),
+        bodyMat
+    );
 
-wheel.rotation.z = Math.PI/2;
-wheel.position.set(x+dx,0.4,z+dz);
-scene.add(wheel);
+    body.position.y = 0.68;
+
+    body.castShadow = true;
+
+    car.add(body);
+
+
+    // Vidros e cabine
+
+    const cabin = new THREE.Mesh(
+        new RoundedBoxGeometry(
+            1.65,
+            0.68,
+            2.25,
+            4,
+            0.2
+        ),
+        glassMat
+    );
+
+    cabin.position.set(0, 1.23, -0.05);
+
+    cabin.castShadow = true;
+
+    car.add(cabin);
+
+
+    // Rodas
+
+    const wheelMat = new THREE.MeshStandardMaterial({
+        color: 0x16191b,
+        roughness: 0.95
+    });
+
+    for(const dx of [-1, 1]) {
+
+        for(const dz of [-1.35, 1.35]) {
+
+            const wheel = new THREE.Mesh(
+                new THREE.CylinderGeometry(
+                    0.35,
+                    0.35,
+                    0.2,
+                    16
+                ),
+                wheelMat
+            );
+
+            wheel.rotation.z = Math.PI / 2;
+
+            wheel.position.set(
+                dx * 0.95,
+                0.39,
+                dz
+            );
+
+            car.add(wheel);
+
+        }
+
+    }
+
+
+    // Faróis
+
+    const headMat = new THREE.MeshStandardMaterial({
+        color: 0xfff0b8,
+        emissive: 0xffd17a,
+        emissiveIntensity: 0.6
+    });
+
+    for(const xLight of [-0.65, 0.65]) {
+
+        const headlight = new THREE.Mesh(
+            new RoundedBoxGeometry(
+                0.42, 0.16, 0.06,
+                2, 0.035
+            ),
+            headMat
+        );
+
+        headlight.position.set(
+            xLight,
+            0.73,
+            -2.12
+        );
+
+        car.add(headlight);
+
+    }
+
+
+    // Lanternas traseiras
+
+    const tailMat = new THREE.MeshStandardMaterial({
+        color: 0xb51e20,
+        emissive: 0x661111
+    });
+
+    for(const xLight of [-0.65, 0.65]) {
+
+        const tail = new THREE.Mesh(
+            new RoundedBoxGeometry(
+                0.38, 0.16, 0.06,
+                2, 0.03
+            ),
+            tailMat
+        );
+
+        tail.position.set(
+            xLight,
+            0.73,
+            2.12
+        );
+
+        car.add(tail);
+
+    }
 
 }
-}
 
-}
 
-// CARROS ESTACIONADOS
+// Carros estacionados
+
 const carColors = [
-0x222222,0xaaaaaa,0x882222,
-0x224477,0xdddddd
+    0x202a32,
+    0xb5b7b7,
+    0x8b2525,
+    0x244b74,
+    0xcccccc,
+    0x374d38
 ];
 
-for(let i=0;i<7;i++) {
+for(let i = 0; i < 6; i++) {
 
-createCar(-9.5,-65+i*18,carColors[i%5]);
+    createCar(
+        -6.1,
+        -18 - i * 38,
+        carColors[i]
+    );
 
-createCar(9.5,-55+i*23,carColors[(i+2)%5]);
+    createCar(
+        6.1,
+        -38 - i * 38,
+        carColors[(i + 2) % carColors.length]
+    );
 
 }
 
+
+// ======================================
 // POSTES DE ILUMINAÇÃO
+// ======================================
+
 const poleMat = new THREE.MeshStandardMaterial({
-color:0x333333
+    color: 0x30383c,
+    metalness: 0.65,
+    roughness: 0.45
 });
 
-for(let z=-90;z<100;z+=22) {
-
-for(const x of [-12,12]) {
-
-box(0.15,6,0.15,x,3,z,poleMat);
-
-box(1.5,0.15,0.15,
-x+(x<0?0.6:-0.6),5.8,z,poleMat);
-
-const lamp = new THREE.PointLight(
-0xffe5b5,3,15
-);
-
-lamp.position.set(
-x+(x<0?0.6:-0.6),5.5,z
-);
-
-scene.add(lamp);
-
-}
-
-}
-
-// MÃOS SIMPLES
-function createHand(controller) {
-
-const hand = new THREE.Group();
-
-const skin = new THREE.MeshStandardMaterial({
-color:0xc49b79
+const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xffe5ad,
+    emissive: 0xffc56c,
+    emissiveIntensity: 1.1
 });
 
-const palm = new THREE.Mesh(
-new THREE.BoxGeometry(0.11,0.075,0.13),
-skin
-);
+function createLamp(x, z) {
 
-hand.add(palm);
+    const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+            0.07,
+            0.11,
+            6.5,
+            10
+        ),
+        poleMat
+    );
 
-for(let i=0;i<4;i++) {
+    pole.position.set(x, 3.25, z);
 
-const finger = new THREE.Mesh(
-new THREE.BoxGeometry(0.018,0.025,0.09),
-skin
-);
+    scene.add(pole);
 
-finger.position.set(
--0.038+i*0.025,
-0.025,
--0.09
-);
+    roundedBox(
+        1.4,
+        0.12,
+        0.16,
+        x + (x < 0 ? 0.55 : -0.55),
+        6.45,
+        z,
+        poleMat,
+        0.04
+    );
 
-hand.add(finger);
+    roundedBox(
+        0.45,
+        0.18,
+        0.35,
+        x + (x < 0 ? 1.1 : -1.1),
+        6.35,
+        z,
+        lampMat,
+        0.05
+    );
 
 }
 
-controller.add(hand);
-}
+for(let z = -28; z > -225; z -= 48) {
 
-for(let i=0;i<2;i++) {
+    createLamp(-15, z);
 
-const controller = renderer.xr.getController(i);
-
-createHand(controller);
-scene.add(controller);
+    createLamp(15, z - 20);
 
 }
 
+
+// ======================================
+// MÃOS DO JOGADOR
+// ======================================
+
+const skinMat = new THREE.MeshStandardMaterial({
+    color: 0xb98261,
+    roughness: 0.65
+});
+
+const jointMat = new THREE.MeshStandardMaterial({
+    color: 0xc28b6b,
+    roughness: 0.7
+});
+
+
+function addHandSegment(
+    group,
+    a,
+    b,
+    radius,
+    material
+) {
+
+    const start = new THREE.Vector3(...a);
+
+    const end = new THREE.Vector3(...b);
+
+    const direction = new THREE.Vector3()
+        .subVectors(end, start);
+
+    const length = direction.length();
+
+    const mesh = new THREE.Mesh(
+        new THREE.CapsuleGeometry(
+            radius,
+            Math.max(0.005, length - radius * 2),
+            5,
+            8
+        ),
+        material
+    );
+
+    mesh.position.copy(
+        start.clone().add(end).multiplyScalar(0.5)
+    );
+
+    mesh.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        direction.normalize()
+    );
+
+    group.add(mesh);
+
+}
+
+
+function createHand(isLeft) {
+
+    const hand = new THREE.Group();
+
+    // Palma
+
+    roundedBox(
+        0.12,
+        0.045,
+        0.125,
+        0, 0, 0,
+        skinMat,
+        0.025,
+        hand
+    );
+
+    // Punho curto, sem braço
+
+    roundedBox(
+        0.07,
+        0.035,
+        0.07,
+        0, 0, 0.085,
+        skinMat,
+        0.025,
+        hand
+    );
+
+
+    // Quatro dedos curvados
+
+    const fingerPositions = [
+        -0.039,
+        -0.013,
+        0.013,
+        0.039
+    ];
+
+    for(const x of fingerPositions) {
+
+        const points = [
+            [x, 0, -0.045],
+            [x * 1.08, -0.015, -0.088],
+            [x * 1.08, -0.015, -0.119]
+        ];
+
+        addHandSegment(
+            hand,
+            points[0],
+            points[1],
+            0.012,
+            skinMat
+        );
+
+        addHandSegment(
+            hand,
+            points[1],
+            points[2],
+            0.011,
+            jointMat
+        );
+
+    }
+
+
+    // Polegar
+
+    const thumbSide = isLeft ? 1 : -1;
+
+    const thumbPoints = [
+        [thumbSide * 0.052, 0, -0.005],
+        [thumbSide * 0.085, -0.01, -0.04],
+        [thumbSide * 0.07, -0.018, -0.075]
+    ];
+
+    addHandSegment(
+        hand,
+        thumbPoints[0],
+        thumbPoints[1],
+        0.014,
+        skinMat
+    );
+
+    addHandSegment(
+        hand,
+        thumbPoints[1],
+        thumbPoints[2],
+        0.013,
+        jointMat
+    );
+
+
+    hand.position.set(
+        0,
+        -0.015,
+        -0.035
+    );
+
+    return hand;
+
+}
+
+
+// Os modelos de mão são presos aos espaços de
+// empunhadura dos controles, não à posição inicial
+// do jogador.
+
+for(let i = 0; i < 2; i++) {
+
+    const grip = renderer.xr.getControllerGrip(i);
+
+    const hand = createHand(i === 0);
+
+    grip.add(hand);
+
+    rig.add(grip);
+
+}
+
+
+// ======================================
 // MOVIMENTAÇÃO
-const direction = new THREE.Vector3();
+// ======================================
+
+const clock = new THREE.Clock();
+
+const forward = new THREE.Vector3();
+
 const right = new THREE.Vector3();
+
+const up = new THREE.Vector3(0, 1, 0);
+
+let turnCooldown = 0;
+
+
+// Teclado para testes fora do VR
+
+const keys = {};
+
+window.addEventListener('keydown', event => {
+    keys[event.code] = true;
+});
+
+window.addEventListener('keyup', event => {
+    keys[event.code] = false;
+});
+
+
+// Leitura dos analógicos dos controles
+
+function readStick(source) {
+
+    const axes = source.gamepad.axes;
+
+    let bestX = 0;
+    let bestY = 0;
+    let bestMagnitude = 0;
+
+    for(let i = 0; i + 1 < axes.length; i += 2) {
+
+        const x = axes[i] || 0;
+        const y = axes[i + 1] || 0;
+
+        const magnitude = Math.hypot(x, y);
+
+        if(magnitude > bestMagnitude) {
+
+            bestMagnitude = magnitude;
+
+            bestX = x;
+            bestY = y;
+
+        }
+
+    }
+
+    return [bestX, bestY];
+
+}
+
+
+function updateMovement(dt) {
+
+    let moveX = 0;
+    let moveY = 0;
+
+    let turnX = 0;
+
+    const session = renderer.xr.getSession();
+
+    if(session) {
+
+        for(const source of session.inputSources) {
+
+            if(!source.gamepad) continue;
+
+            const stick = readStick(source);
+
+            if(source.handedness === 'left') {
+
+                moveX = stick[0];
+                moveY = stick[1];
+
+            }
+
+            if(source.handedness === 'right') {
+
+                turnX = stick[0];
+
+            }
+
+        }
+
+    } else {
+
+        moveX =
+            (keys.KeyD ? 1 : 0) -
+            (keys.KeyA ? 1 : 0);
+
+        moveY =
+            (keys.KeyS ? 1 : 0) -
+            (keys.KeyW ? 1 : 0);
+
+    }
+
+
+    if(Math.abs(moveX) < 0.15) moveX = 0;
+
+    if(Math.abs(moveY) < 0.15) moveY = 0;
+
+    if(Math.abs(turnX) < 0.65) turnX = 0;
+
+
+    // Virar com o analógico direito
+
+    turnCooldown -= dt;
+
+    if(turnX !== 0 && turnCooldown <= 0) {
+
+        rig.rotation.y -=
+            Math.sign(turnX) * Math.PI / 6;
+
+        turnCooldown = 0.3;
+
+    }
+
+
+    // Direção da câmera
+
+    camera.getWorldDirection(forward);
+
+    forward.y = 0;
+
+    forward.normalize();
+
+    right.setFromMatrixColumn(
+        camera.matrixWorld,
+        0
+    );
+
+    right.y = 0;
+
+    right.normalize();
+
+
+    // Velocidade de caminhada
+
+    const speed = 4.2;
+
+    rig.position.addScaledVector(
+        forward,
+        -moveY * speed * dt
+    );
+
+    rig.position.addScaledVector(
+        right,
+        moveX * speed * dt
+    );
+
+}
+
+
+// ======================================
+// LOOP PRINCIPAL
+// ======================================
 
 function animate() {
 
-const delta = Math.min(
-renderer.clock ? renderer.clock.getDelta() : 0.016,
-0.05
-);
+    const dt = Math.min(
+        clock.getDelta(),
+        0.05
+    );
 
-const session = renderer.xr.getSession();
+    updateMovement(dt);
 
-if(session) {
-
-for(const source of session.inputSources) {
-
-if(!source.gamepad) continue;
-
-if(source.handedness !== 'left') continue;
-
-const axes = source.gamepad.axes;
-
-let x = 0;
-let y = 0;
-
-if(axes.length >= 4) {
-x = axes[2];
-y = axes[3];
-} else {
-x = axes[0] || 0;
-y = axes[1] || 0;
-}
-
-if(Math.abs(x)<0.15) x=0;
-if(Math.abs(y)<0.15) y=0;
-
-camera.getWorldDirection(direction);
-direction.y=0;
-direction.normalize();
-
-right.crossVectors(direction,new THREE.Vector3(0,1,0));
-
-player.position.addScaledVector(
-direction,-y*4*delta
-);
-
-player.position.addScaledVector(
-right,x*4*delta
-);
-
-}
-
-}
-
-renderer.render(scene,camera);
+    renderer.render(scene, camera);
 
 }
 
 renderer.setAnimationLoop(animate);
 
-// TAMANHO DA TELA
-window.addEventListener('resize',()=>{
 
-camera.aspect=window.innerWidth/window.innerHeight;
+// ======================================
+// AJUSTE DE TELA
+// ======================================
 
-camera.updateProjectionMatrix();
+window.addEventListener('resize', () => {
 
-renderer.setSize(
-window.innerWidth,
-window.innerHeight
-);
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
 
 });
+
+
+// ======================================
+// EVENTOS VR
+// ======================================
+
+renderer.xr.addEventListener(
+    'sessionstart',
+    () => {
+
+        document.getElementById('hud').innerHTML =
+            '<strong>URBAN TACTICAL VR</strong><br>' +
+            'VR ATIVO<br>' +
+            'Analógico esquerdo: andar<br>' +
+            'Analógico direito: virar';
+
+    }
+);
+
+renderer.xr.addEventListener(
+    'sessionend',
+    () => {
+
+        document.getElementById('hud').innerHTML =
+            '<strong>URBAN TACTICAL VR</strong><br>' +
+            'PROTOTYPE 2.0<br>' +
+            'Analógico esquerdo: andar<br>' +
+            'Analógico direito: virar';
+
+    }
+);
 
 </script>
 
